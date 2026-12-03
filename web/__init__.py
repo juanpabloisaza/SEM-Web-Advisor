@@ -1,1 +1,1 @@
-"""Fase 5: Dashboard (backend Flask + interfaz React)."""
+"""Entrega 2: endpoint Flask interno del AgenteGateway."""
