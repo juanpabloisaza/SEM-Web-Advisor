@@ -1,148 +1,96 @@
-"""
-Fase 5: backend Flask del Dashboard.
-
-- Arranca los agentes SPADE en segundo plano (web/runtime.py).
-- Expone una API JSON que usa la interfaz React (web/frontend).
-- Sirve la interfaz ya compilada (web/frontend/dist) en http://127.0.0.1:5000
-
-Uso (desde la raíz del repo):
-    python -m web.app
-"""
-import json
+"""Endpoint interno de AgenteGateway. Entrega 2; no requiere frontend."""
+import asyncio
+import concurrent.futures
 import logging
 import os
-from pathlib import Path
+import threading
+from flask import Flask, jsonify, request
+from pymongo.errors import PyMongoError
+from requests import RequestException
+from werkzeug.serving import make_server
+from analisis.descarga import normalizar_url
+from agentes.sistema import ErrorAuditoria, SistemaMultiagente
+from persistencia.repositorio import Repositorio
 
-from flask import Flask, Response, abort, jsonify, request, send_from_directory
-
-from agentes.analizador import normalizar_url
-from ontologia.consultas import cargar_grafo
-from persistencia.jsonld import a_grafo
-from persistencia.repositorio import RepositorioInformes, RepositorioMemoria, disponible
-from web.runtime import RuntimeAgentes
-
-DIST = Path(__file__).resolve().parent / "frontend" / "dist"
-
-
-def _resumen(doc: dict) -> dict:
-    d = doc["detail"]["diagnostico"]
-    return {
-        "id": doc["_id"],
-        "sitio": doc["site"]["@id"],
-        "fecha": doc["dateCreated"],
-        "nivel": d["nivel"],
-        "nivel_difuso": d.get("nivel_difuso"),
-        "estado": d["estado"],
-        "puntaje": d["puntaje"],
-        "prioridad": doc["result"]["priority"],
-        "areas": doc["result"]["tags"],
-        "recomendaciones": len(d["recomendaciones"]),
-    }
-
-
-def _vista(doc: dict) -> dict:
-    jsonld = {k: v for k, v in doc.items() if k != "_id"}
-    detalle = doc["detail"]
-    return {
-        **_resumen(doc),
-        "metricas": detalle["metricas"],
-        "diagnostico": detalle["diagnostico"],
-        "mensajes": detalle.get("mensajes_acl", []),
-        "tripletas": len(a_grafo(doc)),
-        "jsonld": jsonld,
-    }
-
-
-def crear_app(repositorio=None, iniciar_agentes: bool = True) -> Flask:
-    app = Flask(__name__, static_folder=None)
+def crear_app(repo, sistema, loop):
+    app = Flask(__name__)
     app.json.ensure_ascii = False
-    app.json.sort_keys = False
+    app.config["MAX_CONTENT_LENGTH"] = 16384
 
-    if repositorio is None:
-        repositorio = RepositorioInformes() if disponible() else RepositorioMemoria()
-    repositorio.crear_indices()
-    runtime = RuntimeAgentes(repositorio)
-    if iniciar_agentes:
-        runtime.iniciar()
-    app.config.update(REPO=repositorio, RUNTIME=runtime)
-
-    # ------------------------------------------------------------------ API
-    @app.get("/api/salud")
+    @app.get("/salud")
     def salud():
-        return jsonify({
-            "almacenamiento": repositorio.col.full_name,
-            "mongodb": not isinstance(repositorio, RepositorioMemoria),
-            "agentes_activos": runtime.sistema is not None,
-            "tripletas_ontologia": len(cargar_grafo()),
-            "informes": repositorio.contar(),
-            "creencias": runtime.creencias(),
-        })
-
-    @app.post("/api/analisis")
-    def iniciar_analisis():
-        datos = request.get_json(silent=True) or {}
         try:
-            url = normalizar_url(datos.get("url", ""))
-        except ValueError:
-            return jsonify({"error": "Escriba una dirección web válida, por ejemplo: www.misitio.com"}), 400
-        return jsonify({"conversacion": runtime.lanzar(url), "url": url}), 202
+            repo.cliente.admin.command("ping")
+            agentes = sistema.salud()
+            listo = len(agentes) == 3 and all(agentes.values()) and repo.reglas.count_documents({}) >= 2
+            return jsonify({"mongodb": True, "coleccion": "Auditorias",
+                            "agentes": agentes, "listo": listo}), (200 if listo else 503)
+        except PyMongoError:
+            return jsonify({"mongodb": False, "listo": False}), 503
 
-    @app.get("/api/analisis/<conv>")
-    def estado_analisis(conv):
-        estado = runtime.estado(conv)
-        if estado is None:
-            abort(404)
-        return jsonify(estado)
+    @app.post("/auditar")
+    def auditar():
+        datos = request.get_json(silent=True)
+        if not isinstance(datos, dict) or not isinstance(datos.get("tematica"), str):
+            return jsonify(error="Envíe un objeto JSON con url y tematica"), 400
+        try:
+            url = normalizar_url(datos.get("url"))
+            repo.obtener_regla(datos["tematica"])
+        except (ValueError, TypeError) as exc:
+            return jsonify(error=str(exc)), 400
+        except PyMongoError:
+            return jsonify(error="MongoDB no está disponible"), 503
+        futuro = asyncio.run_coroutine_threadsafe(sistema.auditar(url, datos["tematica"]), loop)
+        try:
+            documento = futuro.result(timeout=95)
+            return jsonify(documento), 201
+        except concurrent.futures.TimeoutError:
+            futuro.cancel()
+            return jsonify(error="Tiempo total de auditoría agotado"), 504
+        except ErrorAuditoria as exc:
+            return jsonify(error=str(exc)), exc.codigo
+        except RequestException:
+            return jsonify(error="No se pudo descargar la página solicitada"), 502
+        except ValueError as exc:
+            return jsonify(error=str(exc)), 422
+        except PyMongoError:
+            return jsonify(error="No se pudo persistir la auditoría en MongoDB"), 503
+        except Exception:
+            app.logger.exception("Auditoría fallida")
+            return jsonify(error="Error interno de auditoría"), 500
 
-    @app.get("/api/informes")
-    def listar_informes():
-        limite = min(int(request.args.get("limite", 30)), 200)
-        docs = repositorio.listar(limite, request.args.get("sitio") or None)
-        return jsonify([_resumen(d) for d in docs])
-
-    @app.get("/api/informes/<id_informe>")
-    def ver_informe(id_informe):
-        doc = repositorio.obtener(id_informe)
-        if doc is None:
-            abort(404)
-        return jsonify(_vista(doc))
-
-    @app.get("/api/informes/<id_informe>/jsonld")
-    def descargar_jsonld(id_informe):
-        doc = repositorio.obtener(id_informe)
-        if doc is None:
-            abort(404)
-        cuerpo = json.dumps({k: v for k, v in doc.items() if k != "_id"}, ensure_ascii=False, indent=2)
-        return Response(cuerpo, mimetype="application/ld+json",
-                        headers={"Content-Disposition": f'attachment; filename="informe-{id_informe[:8]}.jsonld"'})
-
-    @app.get("/api/estadisticas")
-    def estadisticas():
-        nombres = {"mw:Urgente": "Urgente", "mw:Preventivo": "Preventivo", "mw:AlDia": "Al día"}
-        crudo = repositorio.estadisticas()
-        return jsonify({"total": repositorio.contar(),
-                        "por_nivel": {v: crudo.get(k, 0) for k, v in nombres.items()}})
-
-    # ------------------------------------------------------- interfaz React
-    @app.get("/", defaults={"ruta": ""})
-    @app.get("/<path:ruta>")
-    def interfaz(ruta):
-        if ruta.startswith("api/"):
-            abort(404)
-        if not (DIST / "index.html").exists():
-            return ("La interfaz no está compilada. Ejecute: cd web/frontend && npm install && npm run build",
-                    503, {"Content-Type": "text/plain; charset=utf-8"})
-        if ruta and (DIST / ruta).is_file():
-            return send_from_directory(DIST, ruta)
-        return send_from_directory(DIST, "index.html")  # rutas de React (SPA)
+    @app.get("/auditorias/<id_auditoria>")
+    def obtener(id_auditoria):
+        try:
+            doc = repo.obtener(id_auditoria)
+        except PyMongoError:
+            return jsonify(error="MongoDB no está disponible"), 503
+        return (jsonify(doc), 200) if doc else (jsonify(error="Auditoría no encontrada"), 404)
 
     return app
 
+async def main():
+    repo = Repositorio()
+    sistema = None
+    servidor = None
+    try:
+        repo.verificar()
+        for tema in ("salud", "educacion"):
+            repo.obtener_regla(tema)
+        sistema = SistemaMultiagente(repo)
+        await sistema.iniciar()
+        app = crear_app(repo, sistema, asyncio.get_running_loop())
+        servidor = make_server("0.0.0.0", int(os.getenv("PORT", "8000")), app, threaded=True)
+        threading.Thread(target=servidor.serve_forever, daemon=True).start()
+        logging.getLogger("sem").info("Gateway listo en puerto %s", servidor.server_port)
+        await asyncio.Event().wait()
+    finally:
+        if servidor:
+            await asyncio.to_thread(servidor.shutdown)
+        if sistema:
+            await sistema.detener()
+        repo.cerrar()
 
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.WARNING)
-    app = crear_app()
-    puerto = int(os.environ.get("PORT", 5000))
-    print(f"\n  SEM-Web-Advisor listo en  http://127.0.0.1:{puerto}\n")
-    # use_reloader=False: el recargador arrancaría los agentes dos veces
-    app.run(host="127.0.0.1", port=puerto, debug=False, use_reloader=False, threaded=True)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
+    asyncio.run(main())

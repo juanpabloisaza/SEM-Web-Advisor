@@ -1,1 +1,1 @@
-"""Fase 3: sistema multiagente (SPADE)."""
+"""Entrega 2: Coordinador, Semántico y Diseño con SPADE/XMPP."""

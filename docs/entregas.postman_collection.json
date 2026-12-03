@@ -1,0 +1,152 @@
+{
+  "info": {
+    "name": "SEM-Web-Advisor — Entregas 1 y 2",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8000"
+    },
+    {
+      "key": "paginas",
+      "value": "http://paginas"
+    },
+    {
+      "key": "idAuditoria",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Salud de servicios",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/salud"
+      }
+    },
+    {
+      "name": "Auditar salud bien",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"url\": \"{{paginas}}/salud-bien.html\",\n  \"tematica\": \"salud\"\n}"
+        },
+        "url": "{{baseUrl}}/auditar"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Creada y persistida', () => pm.response.to.have.status(201));",
+              "if(pm.response.code === 201) pm.collectionVariables.set('idAuditoria', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auditar salud mal",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"url\": \"{{paginas}}/salud-mal.html\",\n  \"tematica\": \"salud\"\n}"
+        },
+        "url": "{{baseUrl}}/auditar"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Creada y persistida', () => pm.response.to.have.status(201));",
+              "if(pm.response.code === 201) pm.collectionVariables.set('idAuditoria', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auditar educacion bien",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"url\": \"{{paginas}}/educacion-bien.html\",\n  \"tematica\": \"educacion\"\n}"
+        },
+        "url": "{{baseUrl}}/auditar"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Creada y persistida', () => pm.response.to.have.status(201));",
+              "if(pm.response.code === 201) pm.collectionVariables.set('idAuditoria', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auditar educacion mal",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"url\": \"{{paginas}}/educacion-mal.html\",\n  \"tematica\": \"educacion\"\n}"
+        },
+        "url": "{{baseUrl}}/auditar"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Creada y persistida', () => pm.response.to.have.status(201));",
+              "if(pm.response.code === 201) pm.collectionVariables.set('idAuditoria', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Leer auditoría guardada",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/auditorias/{{idAuditoria}}"
+      }
+    }
+  ]
+}

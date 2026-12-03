@@ -1,0 +1,60 @@
+services:
+  mongodb:
+    image: mongo:7.0
+    volumes:
+      - mongo-data:/data/db
+      - ./infra/mongo/init-db.js:/docker-entrypoint-initdb.d/init-db.js:ro
+      - ./datos:/seed:ro
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.getSiblingDB('sem_web_advisor').ReglasTematicas.countDocuments({}) >= 2 ? 0 : 1)"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  xmpp:
+    build: ./infra/xmpp
+    environment:
+      XMPP_PASSWORD: ${XMPP_PASSWORD:-sem-web-pruebas}
+    volumes:
+      - xmpp-data:/var/lib/prosody
+    ports:
+      - "127.0.0.1:5222:5222"
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /var/lib/prosody/localhost/accounts/coordinador.dat && test -f /var/lib/prosody/localhost/accounts/semantico.dat && test -f /var/lib/prosody/localhost/accounts/diseno.dat && openssl s_client -connect 127.0.0.1:5222 -starttls xmpp -xmpphost localhost </dev/null >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  agentes:
+    build: .
+    environment:
+      MONGO_URI: mongodb://mongodb:27017
+      MONGO_DB: sem_web_advisor
+      XMPP_HOST: xmpp
+      XMPP_DOMAIN: localhost
+      XMPP_PASSWORD: ${XMPP_PASSWORD:-sem-web-pruebas}
+      TIMEOUT_ANALISIS: 25
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      xmpp:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/salud',timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  paginas:
+    image: nginx:1.28-alpine
+    profiles: ["pruebas"]
+    volumes:
+      - ./tests/fixtures:/usr/share/nginx/html:ro
+    ports:
+      - "127.0.0.1:8088:80"
+
+volumes:
+  mongo-data:
+  xmpp-data:

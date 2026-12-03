@@ -1,1 +1,1 @@
-"""Fase 2: motor de lógica difusa. Uso: from fuzzy.motor import evaluar"""
+"""Entrega 2: inferencia difusa de adecuación cromática y tipográfica."""
