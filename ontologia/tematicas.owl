@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+ xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#" xmlns:owl="http://www.w3.org/2002/07/owl#"
+ xmlns:xsd="http://www.w3.org/2001/XMLSchema#" xmlns:mw="https://sem-web-advisor.local/ontologia#"
+ xml:base="https://sem-web-advisor.local/ontologia">
+ <owl:Ontology rdf:about=""/>
+ <owl:Class rdf:about="#Tematica"><rdfs:label xml:lang="es">Temática</rdfs:label></owl:Class>
+ <owl:Class rdf:about="#Salud"><rdfs:subClassOf rdf:resource="#Tematica"/><owl:disjointWith rdf:resource="#EducacionUniversitaria"/></owl:Class>
+ <owl:Class rdf:about="#EducacionUniversitaria"><rdfs:subClassOf rdf:resource="#Tematica"/></owl:Class>
+ <owl:Class rdf:about="#EntidadSemantica"/>
+ <owl:Class rdf:about="#EntidadSalud"><rdfs:subClassOf rdf:resource="#EntidadSemantica"/><owl:disjointWith rdf:resource="#EntidadEducativa"/></owl:Class>
+ <owl:Class rdf:about="#EntidadEducativa"><rdfs:subClassOf rdf:resource="#EntidadSemantica"/></owl:Class>
+ <owl:Class rdf:about="#CentroHospitalario"><rdfs:subClassOf rdf:resource="#EntidadSalud"/></owl:Class>
+ <owl:Class rdf:about="#ProfesionalMedico"><rdfs:subClassOf rdf:resource="#EntidadSalud"/></owl:Class>
+ <owl:Class rdf:about="#InstitucionUniversitaria"><rdfs:subClassOf rdf:resource="#EntidadEducativa"/></owl:Class>
+ <owl:Class rdf:about="#OfertaAcademica"><rdfs:subClassOf rdf:resource="#EntidadEducativa"/></owl:Class>
+ <owl:Class rdf:about="#Auditoria"/>
+ <owl:ObjectProperty rdf:about="#requiereEntidad">
+  <rdfs:domain rdf:resource="#Tematica"/><rdfs:range rdf:resource="#EntidadSemantica"/>
+ </owl:ObjectProperty>
+ <owl:ObjectProperty rdf:about="#evaluaTematica">
+  <rdfs:domain rdf:resource="#Auditoria"/><rdfs:range rdf:resource="#Tematica"/>
+ </owl:ObjectProperty>
+ <owl:DatatypeProperty rdf:about="#codigo"><rdfs:domain rdf:resource="#Tematica"/><rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/></owl:DatatypeProperty>
+ <owl:DatatypeProperty rdf:about="#tipoSchema"><rdfs:domain rdf:resource="#EntidadSemantica"/><rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/></owl:DatatypeProperty>
+ <owl:DatatypeProperty rdf:about="#nombre"><rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/></owl:DatatypeProperty>
+ <owl:NamedIndividual rdf:about="#TemaSalud">
+  <rdf:type rdf:resource="#Salud"/><mw:codigo>salud</mw:codigo><mw:nombre>Salud</mw:nombre>
+  <mw:requiereEntidad rdf:resource="#Hospital"/><mw:requiereEntidad rdf:resource="#Physician"/>
+ </owl:NamedIndividual>
+ <owl:NamedIndividual rdf:about="#TemaEducacion">
+  <rdf:type rdf:resource="#EducacionUniversitaria"/><mw:codigo>educacion</mw:codigo><mw:nombre>Educación universitaria</mw:nombre>
+  <mw:requiereEntidad rdf:resource="#CollegeOrUniversity"/><mw:requiereEntidad rdf:resource="#Course"/>
+ </owl:NamedIndividual>
+ <owl:NamedIndividual rdf:about="#Hospital"><rdf:type rdf:resource="#CentroHospitalario"/><mw:tipoSchema>Hospital</mw:tipoSchema></owl:NamedIndividual>
+ <owl:NamedIndividual rdf:about="#Physician"><rdf:type rdf:resource="#ProfesionalMedico"/><mw:tipoSchema>Physician</mw:tipoSchema></owl:NamedIndividual>
+ <owl:NamedIndividual rdf:about="#CollegeOrUniversity"><rdf:type rdf:resource="#InstitucionUniversitaria"/><mw:tipoSchema>CollegeOrUniversity</mw:tipoSchema></owl:NamedIndividual>
+ <owl:NamedIndividual rdf:about="#Course"><rdf:type rdf:resource="#OfertaAcademica"/><mw:tipoSchema>Course</mw:tipoSchema></owl:NamedIndividual>
+</rdf:RDF>

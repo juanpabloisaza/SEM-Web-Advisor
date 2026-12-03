@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Regla temática",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "tematica",
+    "nombre",
+    "version",
+    "paleta",
+    "tipografias",
+    "entidadesRequeridas",
+    "umbrales"
+  ],
+  "properties": {
+    "tematica": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{1,39}$"
+    },
+    "nombre": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "paleta": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^#[0-9A-Fa-f]{6}$"
+      }
+    },
+    "tipografias": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "entidadesRequeridas": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9]*$"
+      }
+    },
+    "umbrales": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "colorAceptable",
+        "colorApropiado"
+      ],
+      "properties": {
+        "colorAceptable": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 95
+        },
+        "colorApropiado": {
+          "type": "number",
+          "exclusiveMinimum": 5,
+          "maximum": 100
+        }
+      }
+    }
+  }
+}

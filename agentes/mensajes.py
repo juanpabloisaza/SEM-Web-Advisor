@@ -1,67 +1,41 @@
-"""
-Utilidades de comunicación FIPA-ACL compartidas por los agentes.
-
-Cada mensaje lleva los metadatos estándar de FIPA-ACL:
-  performative  request | inform | agree | refuse | failure
-  ontology      mantenimiento_web  (todos los agentes comparten la ontología de la Fase 1)
-  language      json               (el contenido viaja como JSON)
-  protocol      fipa-request
-  thread        id de conversación  (agrupa todos los mensajes de un mismo análisis)
-
-Además se lleva un registro de todos los mensajes enviados (registro_acl) que el
-Dashboard muestra como "conversación entre agentes".
-"""
+"""FIPA-ACL sobre XMPP real, sin el atajo de entrega local de Container.send."""
 import json
 import logging
 from collections import deque
-from datetime import datetime
-
+from datetime import datetime, timezone
 from spade.message import Message
 from spade.template import Template
+from agentes.config import ONTOLOGIA
 
-from agentes.config import LENGUAJE, ONTOLOGIA, PROTOCOLO
+registro_acl = deque(maxlen=2000)
+log = logging.getLogger("sem.acl")
 
-log = logging.getLogger("sem-web-advisor")
-
-# Últimos mensajes intercambiados (para mostrarlos en la interfaz)
-registro_acl: deque = deque(maxlen=200)
-
-
-def crear_mensaje(para: str, performativa: str, contenido: dict, conversacion: str) -> Message:
-    msg = Message(to=para)
+def crear_mensaje(para, performativa, contenido, conversacion):
+    msg = Message(to=para, body=json.dumps(contenido, ensure_ascii=False))
     msg.thread = conversacion
-    msg.set_metadata("performative", performativa)
-    msg.set_metadata("ontology", ONTOLOGIA)
-    msg.set_metadata("language", LENGUAJE)
-    msg.set_metadata("protocol", PROTOCOLO)
-    msg.body = json.dumps(contenido, ensure_ascii=False)
+    for clave, valor in {"performative": performativa, "ontology": ONTOLOGIA,
+                         "language": "json", "protocol": "fipa-request"}.items():
+        msg.set_metadata(clave, valor)
     return msg
 
-
-async def enviar(comportamiento, msg: Message, resumen: str = "") -> None:
-    """Envía un mensaje y lo deja en el registro."""
-    await comportamiento.send(msg)
-    origen = str(comportamiento.agent.jid).split("@")[0]
-    destino = str(msg.to).split("@")[0]
-    performativa = msg.get_metadata("performative")
-    registro_acl.append({
-        "hora": datetime.now().strftime("%H:%M:%S"),
-        "conversacion": msg.thread,
-        "de": origen,
-        "para": destino,
-        "performativa": performativa,
-        "resumen": resumen,
-    })
-    log.info("[%s -> %s] %s: %s", origen, destino, performativa, resumen)
-
-
-def leer(msg: Message) -> dict:
-    return json.loads(msg.body) if msg and msg.body else {}
-
-
-def plantilla(performativa: str) -> Template:
-    """Filtro para que un comportamiento solo reciba cierto tipo de mensajes."""
+def plantilla(performativa):
     t = Template()
     t.set_metadata("performative", performativa)
     t.set_metadata("ontology", ONTOLOGIA)
     return t
+
+async def enviar(comportamiento, mensaje):
+    mensaje.sender = str(comportamiento.agent.jid)
+    # Message.prepare construye la stanza; send la escribe en el cliente slixmpp.
+    # No llamar Behaviour.send: Container entrega en memoria a agentes del mismo proceso.
+    mensaje.prepare(comportamiento.agent.client).send()
+    mensaje.sent = True
+    evento = {"fecha": datetime.now(timezone.utc).isoformat(),
+              "conversacion": mensaje.thread, "de": str(mensaje.sender).split("/")[0],
+              "para": str(mensaje.to).split("/")[0],
+              "performative": mensaje.get_metadata("performative"), "transporte": "xmpp"}
+    registro_acl.append(evento)
+    log.info(json.dumps(evento))
+
+def leer(mensaje):
+    return json.loads(mensaje.body)

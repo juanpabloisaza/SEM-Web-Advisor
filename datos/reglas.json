@@ -1,0 +1,48 @@
+[
+  {
+    "tematica": "salud",
+    "nombre": "Salud",
+    "version": 1,
+    "paleta": [
+      "#FFFFFF",
+      "#0077B6",
+      "#90E0EF"
+    ],
+    "tipografias": [
+      "Arial",
+      "Roboto",
+      "sans-serif"
+    ],
+    "entidadesRequeridas": [
+      "Hospital",
+      "Physician"
+    ],
+    "umbrales": {
+      "colorAceptable": 55,
+      "colorApropiado": 85
+    }
+  },
+  {
+    "tematica": "educacion",
+    "nombre": "Educación universitaria",
+    "version": 1,
+    "paleta": [
+      "#FFFFFF",
+      "#003366",
+      "#FFD700"
+    ],
+    "tipografias": [
+      "Arial",
+      "Georgia",
+      "serif"
+    ],
+    "entidadesRequeridas": [
+      "CollegeOrUniversity",
+      "Course"
+    ],
+    "umbrales": {
+      "colorAceptable": 55,
+      "colorApropiado": 85
+    }
+  }
+]
