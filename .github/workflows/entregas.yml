@@ -1,7 +1,7 @@
-name: Entregas 1 y 2
+name: Entregas 1, 2 y 3
 on:
   push:
-    branches: [main, "fix/**"]
+    branches: [main, "fix/**", "feat/**"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -12,12 +12,16 @@ permissions:
 jobs:
   validacion:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Validar Compose
         run: docker compose --profile pruebas config --quiet
-      - name: Construir y levantar MongoDB, Prosody y agentes
+      - name: Probar API Express
+        run: |
+          docker build --target test -t sem-web-advisor-backend-test ./backend
+          docker run --rm sem-web-advisor-backend-test
+      - name: Construir y levantar el ecosistema completo
         run: docker compose --profile pruebas up --build -d --wait --wait-timeout 180
       - name: Pruebas unitarias
         run: docker compose exec -T agentes python -m unittest discover tests -v
@@ -27,6 +31,8 @@ jobs:
           docker compose exec -T agentes python -m ontologia.comprobar > evidencias/hermit.json
       - name: Auditorías HTTP y persistencia real
         run: docker compose exec -T agentes python -m tests.smoke > evidencias/auditorias.json
+      - name: Gateway Express, dashboard e historial
+        run: docker compose exec -T agentes python -m tests.smoke_entrega3 > evidencias/entrega3.json
       - name: Recopilar evidencia de infraestructura y XMPP
         if: always()
         run: |
@@ -37,7 +43,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: evidencias-entregas-1-2
+          name: evidencias-entregas-1-2-3
           path: evidencias/
       - name: Cerrar infraestructura de CI
         if: always()

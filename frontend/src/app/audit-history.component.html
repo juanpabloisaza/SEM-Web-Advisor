@@ -1,0 +1,36 @@
+<section class="panel history-panel" aria-labelledby="history-title">
+  <div class="history-header">
+    <div>
+      <span class="eyebrow">REGISTRO PERSISTIDO</span>
+      <h2 id="history-title">Historial <span class="count-badge">{{ total }}</span></h2>
+    </div>
+    <button class="icon-button" type="button" title="Actualizar historial" aria-label="Actualizar historial"
+            (click)="refresh.emit()" [disabled]="loading">↻</button>
+  </div>
+
+  @if (error) {
+    <div class="inline-message error" role="alert">{{ error }}</div>
+  }
+  @if (loading && audits.length === 0) {
+    <div class="history-empty"><span class="spinner dark" aria-hidden="true"></span> Cargando auditorías...</div>
+  } @else if (audits.length === 0) {
+    <div class="history-empty">Todavía no hay auditorías guardadas. Ejecuta la primera evaluación.</div>
+  } @else {
+    <p class="history-caption">Selecciona un informe para abrirlo sin volver a analizar la página.</p>
+    <div class="history-list">
+      @for (item of audits; track item.id) {
+        <button type="button" class="history-item" [class.active]="item.id === selectedId"
+                (click)="selectAudit.emit(item.id)">
+          <span class="history-status" [class.good]="item.result.status === 'Cumple'"
+                [class.warn]="item.result.status === 'Parcial'"
+                [class.bad]="item.result.status === 'Requiere ajustes'"></span>
+          <span class="history-copy">
+            <strong>{{ hostname(item.site || item.url_solicitada) }}</strong>
+            <small>{{ item.tematica === 'salud' ? 'Salud' : 'Educación' }} · {{ item.fecha | date:'dd MMM yyyy, HH:mm' }}</small>
+          </span>
+          <span class="history-arrow" aria-hidden="true">›</span>
+        </button>
+      }
+    </div>
+  }
+</section>

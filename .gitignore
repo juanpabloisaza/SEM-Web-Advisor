@@ -21,8 +21,10 @@ desktop.ini
 # Protégé
 catalog-v001.xml
 
-# Node / React (web/frontend/dist SÍ se versiona para poder usar la app sin Node)
+# Node y artefactos Angular
 node_modules/
+dist/
+.angular/
 .claude/
 
 # Salidas temporales

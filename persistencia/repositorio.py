@@ -32,5 +32,11 @@ class Repositorio:
     def obtener(self, id_auditoria):
         return self.auditorias.find_one({"id": id_auditoria}, {"_id": 0})
 
+    def listar(self, limit=20):
+        auditorias = list(self.auditorias.find({}, {"_id": 0})
+                           .sort([("fecha", -1), ("id", -1)]).limit(limit))
+        return {"auditorias": auditorias,
+                "total": self.auditorias.count_documents({}), "limit": limit}
+
     def cerrar(self):
         self.cliente.close()

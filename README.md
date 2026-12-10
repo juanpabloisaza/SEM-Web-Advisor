@@ -1,25 +1,40 @@
-# SEM-Web-Advisor — Entregas 1 y 2
+# SEM-Web-Advisor — Entregas 1, 2 y 3
 
-Auditoría temática de páginas web: un **AgenteGateway** (`coordinador@localhost`) solicita en paralelo al **AgenteSemantico** y al **AgenteDiseno** que contrasten una página con la ontología OWL y las reglas de MongoDB. El consolidado se guarda en **Auditorias** antes de responder por HTTP.
+Auditoría temática de páginas web con dashboard Angular. El **Backend Express** recibe la solicitud, la valida y la delega al endpoint Python del **AgenteGateway** (`coordinador@localhost`). Este solicita en paralelo al **AgenteSemantico** y al **AgenteDiseno** que contrasten la página con la ontología OWL y las reglas de MongoDB. El consolidado se guarda en **Auditorias** antes de responder por HTTP. El historial se lee directamente de MongoDB mediante la API interna, sin repetir el análisis.
 
-El alcance de esta rama es el Word **Guía de entregas**, entregas 1 (10%) y 2 (15%). Se retiraron el dashboard React, el motor basado en velocidad/errores y los agentes del flujo anterior. Sus versiones permanecen en el historial Git. La entrega 3 queda fuera de esta implementación.
+La implementación sigue el Word **Guía de entregas**, incluidas la entrega 1 (10%), la 2 (15%) y la 3 (25%).
 
 ## Ejecutar
 
-Requisitos: Docker Engine / Docker Desktop con contenedores Linux y Docker Compose v2. Puertos locales 8000 y 5222 libres.
+Requisitos: Docker Engine / Docker Desktop con contenedores Linux y Docker Compose v2. Puertos locales 4200, 3000, 8000 y 5222 libres. Node, Angular, Python, MongoDB y Prosody se instalan **dentro de las imágenes**; no hay que instalarlos en el equipo.
+
+```sh
+docker compose up --build
+```
+
+Al estar listos los cinco servicios, abrir **http://localhost:4200**. Para iniciar en segundo plano y esperar la salud de los contenedores:
 
 ```sh
 docker compose up --build -d --wait
-curl http://localhost:8000/salud
+docker compose ps
 ```
 
-El comando crea tres servicios: **mongodb**, **xmpp** (Prosody) y **agentes** (Python 3.12 + SPADE + endpoint Flask). MongoDB queda en la red interna, sin ocupar el puerto 27017 del equipo. La API y XMPP solo se publican en la interfaz de loopback. Las cuentas de prueba se crean automáticamente: `coordinador@localhost`, `semantico@localhost`, `diseno@localhost`. Contraseña local predeterminada: `sem-web-pruebas` (se puede configurar con `XMPP_PASSWORD` antes de crear los volúmenes). El servidor usa STARTTLS y un certificado local; los clientes de este taller aceptan ese certificado.
+El comando crea cinco servicios: **frontend** (Angular servido por Nginx), **backend** (Node.js/Express), **agentes** (Python 3.12 + SPADE + Flask), **xmpp** (Prosody) y **mongodb**. Comparten una red interna de Compose. MongoDB no ocupa el puerto 27017 del equipo. Las API, el frontend y XMPP se publican solo en la interfaz local. Las cuentas de prueba se crean automáticamente: `coordinador@localhost`, `semantico@localhost`, `diseno@localhost`. Contraseña local predeterminada: `sem-web-pruebas` (se puede configurar con `XMPP_PASSWORD` antes de crear los volúmenes). Prosody usa STARTTLS y un certificado local; los clientes de este taller aceptan ese certificado.
 
-`docker-compose up -d` también funciona donde esté instalado el ejecutable de compatibilidad de Compose. No hace falta Node, Angular, un dashboard ni una instalación local de Python/MongoDB/Protégé para ejecutar las auditorías.
+Puertos: `4200` dashboard, `3000` Express, `8000` API interna Python y `5222` XMPP. Se pueden cambiar los tres puertos HTTP con `FRONTEND_PORT`, `BACKEND_PORT` y `API_PORT`. El navegador llama a `/api` en el mismo origen del frontend; Nginx reenvía esas solicitudes a Express dentro de Docker.
 
 ## Demostración reproducible
 
-Activar el servicio opcional de páginas ficticias. Es únicamente un servidor de fixtures para las pruebas, no el frontend de la entrega 3.
+El frontend sirve dos páginas locales de ejemplo. En el formulario usar estas URL **tal como están**; `frontend` es el nombre del contenedor, resuelto por el agente Python dentro de la red Docker:
+
+| Caso | URL para la auditoría | Resultado esperado |
+|---|---|---|
+| Salud correcta | `http://frontend/demo/salud-bien.html` | Entidades presentes y diseño apropiado; estado Cumple |
+| Salud con fallos | `http://frontend/demo/salud-mal.html` | Metadatos faltantes y diseño inadecuado; estado Requiere ajustes |
+
+Para ver las páginas desde el navegador del equipo: `http://localhost:4200/demo/salud-bien.html` y `http://localhost:4200/demo/salud-mal.html`. Su URL pública es distinta de la URL interna usada en la auditoría.
+
+También sigue disponible el servidor opcional `paginas` con las fixtures de las entregas anteriores. Al activarlo se levanta un **sexto contenedor** solo para pruebas:
 
 ```sh
 docker compose --profile pruebas up -d --wait
@@ -30,22 +45,27 @@ docker compose exec -T agentes python -m tests.smoke
 
 En Windows PowerShell usar `curl.exe` o importar [la colección de Postman](docs/entregas.postman_collection.json). La URL `http://paginas` se resuelve **dentro de la red Docker**, desde donde se descarga la página; para verla en el navegador del equipo usar `http://localhost:8088/salud-bien.html`.
 
-| Ruta | Resultado |
+| Ruta pública (Express) | Resultado |
 |---|---|
-| GET /salud | 200 cuando MongoDB, las reglas y los tres agentes están listos; 503 si no |
-| POST /auditar | JSON `{url, tematica}`; 201 con el documento ya persistido |
-| GET /auditorias/:id | Recupera el mismo documento desde MongoDB; 404 si no existe |
+| GET /api/salud | Salud del backend y de los agentes |
+| POST /api/auditar | JSON `{url, tematica}`; 201 con el documento ya persistido |
+| GET /api/auditorias?limit=20 | Historial descendente por fecha, total y límite; sin escanear de nuevo |
+| GET /api/auditorias/:id | Recupera el mismo documento desde MongoDB; 404 si no existe |
+
+La API Python conserva las rutas equivalentes sin `/api` en el puerto 8000. Express valida URL HTTP/HTTPS, temática `salud` o `educacion` y límite del historial antes de delegar. Los errores de descarga, tiempo agotado y almacenamiento se traducen a respuestas JSON con códigos HTTP apropiados.
 
 Temáticas incluidas: `salud` y `educacion`. URL completa HTTP/HTTPS obligatoria. Una temática desconocida devuelve 400; URL caída, 502; timeout de trabajador, 504; fallo de persistencia, 503. No se informa éxito si MongoDB no guarda el documento.
 
 ## Arquitectura y mensajes
 
 ```text
-Postman/cURL -> Flask /auditar -> AgenteGateway
-                                    | request ------> AgenteSemantico -- inform --+
-                                    | request ------> AgenteDiseno ---- inform --+
-                                    +--- consolida ambas respuestas <-----------+
-                                    +--- MongoDB.Auditorias -> respuesta HTTP 201
+Navegador -> Nginx/Angular -> Express /api -> Flask -> AgenteGateway
+                                                  | request -> AgenteSemantico -- inform --+
+                                                  | request -> AgenteDiseno ---- inform --+
+                                                  +--- consolida resultados <------------+
+                                                  +--- MongoDB.Auditorias -> HTTP 201
+
+Historial: Angular -> Express GET /api/auditorias -> Flask -> MongoDB.Auditorias
 ```
 
 Los tres agentes se autentican en Prosody. Cada mensaje lleva `performative`, `ontology`, `language=json`, `protocol=fipa-request` y `thread` único. Los dos requests se envían antes de esperar las respuestas; los resultados se correlacionan por thread **y JID del remitente**. La espera tiene timeout y libera las solicitudes pendientes. Un trabajador responde `failure` si su análisis falla.
@@ -93,19 +113,44 @@ Afinidad cromática = promedio ponderado de `100 × (1 − distancia RGB mínima
 
 **Persistencia:** `Auditorias` contiene el consolidado semántico y de diseño, copia/version de la regla aplicada, conversación y mensajes ACL. Conserva `@context`, `site`, `result.status`, `result.priority` y `result.tags`. Usa el tipo schema.org `Report` junto con `mw:Auditoria`; los detalles se declaran como literales JSON en el contexto para obtener RDF válido.
 
+## Entrega 3: API Gateway y dashboard
+
+Para preparar la presentación, consulta la [guía corta de sustentación de la entrega 3](docs/guia-sustentacion-entrega-3.md).
+
+- [backend](backend): API Express con validación de entrada, reenvío al AgenteGateway Python y respuestas JSON para 201, 400, 404, 502, 503 y 504. Su timeout de 110 segundos supera el límite interno de la auditoría.
+- [frontend](frontend): aplicación Angular con modelos TypeScript, servicio HTTP y componentes separados para formulario, resultados e historial. Nginx sirve los archivos estáticos y envía `/api` a Express, de modo que el navegador usa el mismo origen.
+- **Resultados:** estado y prioridad; puntuación difusa real de 0 a 100, clasificación y afinidades de color/tipografía; entidades ontológicas requeridas, presentes y faltantes; alertas y acciones de mantenimiento derivadas de la auditoría. No se inventan métricas en la interfaz.
+- **Historial:** `GET /api/auditorias` consulta la colección `Auditorias` de MongoDB, ordenada por fecha descendente. La interfaz carga un documento guardado sin ejecutar `POST /api/auditar` de nuevo.
+
+Para verificar el flujo completo con las dos páginas incluidas y confirmar que el historial no agrega auditorías:
+
+```sh
+docker compose exec -T agentes python -m tests.smoke_entrega3
+```
+
+En Postman importar [la colección de la entrega 3](docs/entrega3.postman_collection.json). La solicitud **«Auditar salud bien — 201»** ya contiene el cuerpo JSON y guarda automáticamente `idAuditoria` para consultar el detalle. `{{paginas}}` usa `http://frontend/demo`, que resuelve el contenedor Python; no sustituir por `localhost:4200` en la solicitud salvo que el agente corra fuera de Docker.
+
+Si se quiere enviar el mismo ejemplo desde PowerShell:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri 'http://localhost:3000/api/auditar' -ContentType 'application/json' -Body '{"url":"http://frontend/demo/salud-bien.html","tematica":"salud"}'
+Invoke-RestMethod -Method Get -Uri 'http://localhost:3000/api/auditorias?limit=20'
+```
+
 ## Pruebas y evidencias para sustentar
 
 ```sh
 docker compose exec -T agentes python -m unittest discover tests -v
 docker compose exec -T agentes python -m ontologia.comprobar
 docker compose exec -T agentes python -m tests.smoke
+docker compose exec -T agentes python -m tests.smoke_entrega3
 docker compose logs agentes xmpp
 docker compose exec -T mongodb mongosh --quiet --eval 'printjson(db.getSiblingDB("sem_web_advisor").ReglasTematicas.find({}, {_id:0}).toArray())'
 docker compose exec -T mongodb mongosh --quiet --eval 'printjson(db.getSiblingDB("sem_web_advisor").Auditorias.findOne({}, {_id:0}))'
 docker compose exec -T xmpp sh -c 'ls /var/lib/prosody/localhost/accounts'
 ```
 
-[GitHub Actions](../../actions) construye y levanta el Compose en Linux, ejecuta pruebas, HermiT y cuatro auditorías (dos temáticas, páginas correctas y con fallos), prueba solicitudes simultáneas y valida que el JSON de la respuesta sea el mismo que se guardó en MongoDB. Publica el artefacto **evidencias-entregas-1-2** con documentos de auditoría, reglas, resultado HermiT, estado de contenedores y logs XMPP. El resultado vigente se consulta en la ejecución del commit correspondiente.
+[GitHub Actions](../../actions) construye y levanta el Compose en Linux, prueba Express, ejecuta HermiT y las auditorías de las tres entregas, comprueba solicitudes simultáneas, historial y persistencia real. Publica el artefacto **evidencias-entregas-1-2-3** con documentos de auditoría, reglas, resultado HermiT, estado de contenedores y logs XMPP. El resultado vigente se consulta en la ejecución del commit correspondiente.
 
 Las pruebas unitarias no requieren MongoDB ni XMPP. El smoke sí requiere el ecosistema y agrega únicamente auditorías de las páginas ficticias. No elimina auditorías ni bases de datos existentes.
 
@@ -125,3 +170,7 @@ Para detener sin borrar datos: `docker compose --profile pruebas down`. Los vol�
 | 2 | Entidades presentes/faltantes | fixtures y consolidado semántico contra OWL |
 | 2 | Inferencia difusa UI/UX | CSS, RGB/HEX, fuentes y tres clasificaciones |
 | 2 | Persistencia desde endpoint | POST /auditar, smoke y consulta Auditorias |
+| 3 | Cinco servicios integrados | Compose por defecto, healthchecks y puertos locales |
+| 3 | Gateway Express | Validación, POST /api/auditar y GET /api/auditorias |
+| 3 | Dashboard Angular | Formulario, indicador de carga, puntuación, faltantes y alertas |
+| 3 | Historial y defensa en vivo | MongoDB sin reescaneo y dos páginas locales en frontend/demo |

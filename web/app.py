@@ -1,4 +1,4 @@
-"""Endpoint interno de AgenteGateway. Entrega 2; no requiere frontend."""
+"""API interna del sistema multiagente para el Gateway HTTP."""
 import asyncio
 import concurrent.futures
 import logging
@@ -66,6 +66,19 @@ def crear_app(repo, sistema, loop):
         except PyMongoError:
             return jsonify(error="MongoDB no está disponible"), 503
         return (jsonify(doc), 200) if doc else (jsonify(error="Auditoría no encontrada"), 404)
+
+    @app.get("/auditorias")
+    def listar():
+        try:
+            limit = int(request.args.get("limit", "20"))
+        except ValueError:
+            return jsonify(error="limit debe ser un entero entre 1 y 100"), 400
+        if not 1 <= limit <= 100:
+            return jsonify(error="limit debe ser un entero entre 1 y 100"), 400
+        try:
+            return jsonify(repo.listar(limit)), 200
+        except PyMongoError:
+            return jsonify(error="MongoDB no está disponible"), 503
 
     return app
 

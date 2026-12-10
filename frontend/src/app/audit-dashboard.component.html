@@ -1,0 +1,135 @@
+<div class="dashboard" aria-live="polite">
+  <section class="result-banner" [class.good]="estadoClase === 'good'" [class.warn]="estadoClase === 'warn'" [class.bad]="estadoClase === 'bad'">
+    <div class="result-banner-content">
+      <span class="eyebrow">INFORME DE AUDITORÍA</span>
+      <div class="result-title-row">
+        <h2>{{ audit.result.status }}</h2>
+        <span class="status-chip" [class.good]="estadoClase === 'good'" [class.warn]="estadoClase === 'warn'" [class.bad]="estadoClase === 'bad'">
+          <span class="status-dot"></span>{{ audit.result.priority }} prioridad
+        </span>
+      </div>
+      <a [href]="enlacePagina" target="_blank" rel="noopener noreferrer" class="audited-link">{{ audit.site }} <span aria-hidden="true">↗</span></a>
+      <p>{{ nombreTematica | titlecase }} · {{ audit.fecha | date:'dd MMMM yyyy, HH:mm' }}</p>
+    </div>
+    <div class="score-medallion" [attr.aria-label]="'Puntuación difusa ' + audit.diseno.puntaje + ' de 100'">
+      <strong>{{ audit.diseno.puntaje | number:'1.0-1' }}</strong>
+      <span>/ 100</span>
+      <small>DISEÑO DIFUSO</small>
+    </div>
+  </section>
+
+  <div class="quick-status-grid">
+    <article class="mini-status" [class.good]="semanticaCompleta" [class.bad]="!semanticaCompleta">
+      <span class="mini-icon" aria-hidden="true">◈</span>
+      <div><small>SEMÁNTICA</small><strong>{{ semanticaCompleta ? 'Completa' : 'Con hallazgos' }}</strong></div>
+      <span class="mini-count">{{ audit.semantica.presentes.length }}/{{ audit.semantica.requeridas.length }}</span>
+    </article>
+    <article class="mini-status" [class.good]="disenoApropiado" [class.warn]="!disenoApropiado">
+      <span class="mini-icon" aria-hidden="true">◉</span>
+      <div><small>DISEÑO UI/UX</small><strong>{{ audit.diseno.clasificacion }}</strong></div>
+      <span class="mini-count">{{ audit.diseno.puntaje | number:'1.0-1' }}</span>
+    </article>
+    <article class="mini-status" [class.good]="recomendaciones.length === 1 && recomendaciones[0].nivel === 'green'" [class.warn]="recomendaciones.length > 0 && recomendaciones[0].nivel === 'yellow'" [class.bad]="recomendaciones.length > 0 && recomendaciones[0].nivel === 'red'">
+      <span class="mini-icon" aria-hidden="true">!</span>
+      <div><small>ENTIDADES FALTANTES</small><strong>{{ audit.semantica.faltantes.length === 0 ? 'Ninguna' : audit.semantica.faltantes.length + ' por agregar' }}</strong></div>
+      <span class="mini-count">{{ audit.semantica.faltantes.length }}</span>
+    </article>
+  </div>
+
+  <div class="dashboard-grid">
+    <section class="panel metrics-panel" aria-labelledby="metrics-title">
+      <div class="section-heading">
+        <div><span class="eyebrow">ANÁLISIS VISUAL</span><h3 id="metrics-title">Puntuación difusa</h3></div>
+        <span class="method-tag">{{ audit.diseno.metodo }}</span>
+      </div>
+      <p class="section-description">Valores calculados a partir de colores y tipografías detectados en la página.</p>
+
+      <div class="metric-row">
+        <div class="metric-label"><span>Adecuación general</span><strong>{{ audit.diseno.puntaje | number:'1.0-1' }} / 100</strong></div>
+        <div class="bar-track"><div class="bar-fill main" [style.width.%]="audit.diseno.puntaje"></div></div>
+      </div>
+      <div class="metric-row">
+        <div class="metric-label"><span>Afinidad de color</span><strong>{{ audit.diseno.entradas.afinidad_color | number:'1.0-1' }} / 100</strong></div>
+        <div class="bar-track"><div class="bar-fill color" [style.width.%]="audit.diseno.entradas.afinidad_color"></div></div>
+      </div>
+      <div class="metric-row">
+        <div class="metric-label"><span>Afinidad tipográfica</span><strong>{{ audit.diseno.entradas.afinidad_tipografica | number:'1.0-1' }} / 100</strong></div>
+        <div class="bar-track"><div class="bar-fill type" [style.width.%]="audit.diseno.entradas.afinidad_tipografica"></div></div>
+      </div>
+      <div class="classification-line"><span>Clasificación</span><strong>{{ audit.diseno.clasificacion }}</strong></div>
+    </section>
+
+    <section class="panel coverage-panel" aria-labelledby="coverage-title">
+      <div class="section-heading"><div><span class="eyebrow">ONTOLOGÍA</span><h3 id="coverage-title">Cobertura semántica</h3></div></div>
+      <p class="section-description">Entidades requeridas para {{ nombreTematica }}.</p>
+      <div class="coverage-visual">
+        <div class="coverage-ring" [style.--coverage]="(cobertura ?? 0) + '%'" [attr.aria-label]="cobertura === null ? 'Sin entidades requeridas' : 'Cobertura ' + cobertura + ' por ciento'">
+          <div><strong>{{ audit.semantica.presentes.length }}<span>/{{ audit.semantica.requeridas.length }}</span></strong><small>DETECTADAS</small></div>
+        </div>
+        <div class="coverage-legend">
+          <div><span class="legend-dot present"></span><strong>{{ audit.semantica.presentes.length }}</strong><small>Presentes</small></div>
+          <div><span class="legend-dot missing"></span><strong>{{ audit.semantica.faltantes.length }}</strong><small>Faltantes</small></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="dashboard-grid details-grid">
+    <section class="panel entities-panel" aria-labelledby="entities-title">
+      <div class="section-heading"><div><span class="eyebrow">DATOS ESTRUCTURADOS</span><h3 id="entities-title">Entidades requeridas</h3></div></div>
+      <div class="entity-list">
+        @for (tipo of audit.semantica.requeridas; track tipo) {
+          <div class="entity-item">
+            <span class="entity-mark" [class.present]="audit.semantica.presentes.includes(tipo)" [class.missing]="audit.semantica.faltantes.includes(tipo)" aria-hidden="true">{{ audit.semantica.presentes.includes(tipo) ? '✓' : '×' }}</span>
+            <span [title]="tipo">{{ nombreEntidad(tipo) }}</span>
+            <small>{{ audit.semantica.presentes.includes(tipo) ? 'Detectada' : 'Faltante' }}</small>
+          </div>
+        } @empty {
+          <p class="empty-note">La ontología no devolvió entidades requeridas.</p>
+        }
+      </div>
+      <p class="entity-footnote">{{ audit.semantica.entidades.length }} tipo(s) de entidad detectado(s) en total mediante JSON-LD, Open Graph o RDFa.</p>
+    </section>
+
+    <section class="panel palette-panel" aria-labelledby="palette-title">
+      <div class="section-heading"><div><span class="eyebrow">ESTILOS DE LA PÁGINA</span><h3 id="palette-title">Colores y tipografías</h3></div></div>
+      <div class="style-group">
+        <h4>Colores detectados</h4>
+        @if (audit.diseno.colores.length === 0) { <p class="empty-note">No se detectaron colores CSS declarados.</p> }
+        @else {
+          <div class="swatch-list">
+            @for (color of audit.diseno.colores.slice(0, 8); track color.hex) {
+              <div class="swatch-item" [title]="'Afinidad ' + color.afinidad + ' de 100; frecuencia ' + color.frecuencia">
+                <span class="swatch" [style.background-color]="color.hex"></span>
+                <span>{{ color.hex }}</span>
+              </div>
+            }
+          </div>
+        }
+      </div>
+      <div class="style-group">
+        <h4>Familias tipográficas</h4>
+        @if (audit.diseno.tipografias.length === 0) { <p class="empty-note">No se detectaron familias tipográficas declaradas.</p> }
+        @else {
+          <div class="type-list">
+            @for (fuente of audit.diseno.tipografias; track fuente.familia) {
+              <span class="type-chip" [class.allowed]="fuente.permitida">{{ fuente.familia }} <span>{{ fuente.permitida ? '✓' : '×' }}</span></span>
+            }
+          </div>
+        }
+      </div>
+    </section>
+  </div>
+
+  <section class="panel recommendations-panel" aria-labelledby="recommendations-title">
+    <div class="section-heading"><div><span class="eyebrow">SIGUIENTES PASOS</span><h3 id="recommendations-title">Alertas y recomendaciones</h3></div><span class="finding-count">{{ recomendaciones.length }} hallazgo(s)</span></div>
+    <div class="recommendation-list">
+      @for (item of recomendaciones; track $index) {
+        <article class="recommendation" [class.red]="item.nivel === 'red'" [class.yellow]="item.nivel === 'yellow'" [class.green]="item.nivel === 'green'">
+          <span class="recommendation-icon" aria-hidden="true">{{ item.nivel === 'green' ? '✓' : item.nivel === 'yellow' ? '!' : '×' }}</span>
+          <div><h4>{{ item.titulo }}</h4><p>{{ item.detalle }}</p></div>
+        </article>
+      }
+    </div>
+  </section>
+</div>

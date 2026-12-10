@@ -1,0 +1,66 @@
+<div class="app-shell">
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand" aria-label="SEM Web Advisor">
+        <span class="brand-symbol" aria-hidden="true"><span>◈</span></span>
+        <span><strong>SEM<span> Web Advisor</span></strong><small>INTELIGENCIA PARA LA WEB SEMÁNTICA</small></span>
+      </div>
+      <div class="api-status" [class.online]="estadoApi() === 'enlinea'" [class.offline]="estadoApi() === 'sin-conexion'">
+        <span class="api-dot"></span>
+        {{ estadoApi() === 'enlinea' ? 'Servicios disponibles' : estadoApi() === 'sin-conexion' ? 'Servidor no disponible' : 'Comprobando servicios' }}
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-glow" aria-hidden="true"></div>
+      <div class="hero-inner">
+        <div class="hero-copy">
+          <span class="hero-kicker"><span></span> PLATAFORMA DE AUDITORÍA INTELIGENTE</span>
+          <h1>Una web con más <em>sentido.</em></h1>
+          <p>Analiza los datos estructurados y la coherencia visual de tus páginas con agentes especializados y lógica difusa.</p>
+          <div class="hero-features"><span>◉ Análisis semántico</span><span>◉ Inferencia difusa</span><span>◉ Historial consultable</span></div>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+          <div class="art-core">◇</div><span class="art-node node-one">&lt;/&gt;</span><span class="art-node node-two">✓</span><span class="art-node node-three">◉</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="workspace">
+      <aside class="sidebar">
+        <app-audit-form [busy]="enviando()" (audit)="auditar($event)"></app-audit-form>
+        <app-audit-history [audits]="historial()" [total]="total()" [selectedId]="auditoria()?.id ?? null"
+                           [loading]="cargandoHistorial()" [error]="errorHistorial()"
+                           (selectAudit)="abrirAuditoria($event)" (refresh)="cargarHistorial(false)"></app-audit-history>
+      </aside>
+
+      <div class="main-column">
+        @if (error()) { <div class="global-error" role="alert"><span>!</span>{{ error() }}</div> }
+        @if (enviando()) {
+          <div class="analysis-progress" role="status" aria-live="polite">
+            <span class="spinner dark" aria-hidden="true"></span>
+            <div><strong>Los agentes están analizando la página</strong><small>Se consultan la ontología, los metadatos y los estilos visuales.</small></div>
+          </div>
+        }
+        @if (cargandoDetalle()) {
+          <div class="analysis-progress" role="status"><span class="spinner dark" aria-hidden="true"></span> Abriendo informe guardado...</div>
+        }
+        @if (auditoria(); as actual) {
+          <app-audit-dashboard [audit]="actual"></app-audit-dashboard>
+        } @else {
+          <div class="welcome-panel">
+            <div class="welcome-graphic" aria-hidden="true"><span>◈</span><span>◉</span><span>◇</span></div>
+            <span class="eyebrow">LISTO PARA ANALIZAR</span>
+            <h2>Tu informe aparecerá aquí</h2>
+            <p>Introduce una URL y selecciona una temática. También puedes abrir una auditoría anterior desde el historial.</p>
+            <div class="welcome-steps"><span><b>01</b> Elegir página</span><span><b>02</b> Analizar</span><span><b>03</b> Revisar hallazgos</span></div>
+          </div>
+        }
+      </div>
+    </div>
+  </main>
+  <footer class="site-footer"><span>SEM Web Advisor</span><span>Auditoría semántica y visual basada en agentes</span></footer>
+</div>
