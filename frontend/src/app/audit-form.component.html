@@ -1,0 +1,39 @@
+<section class="panel form-panel" aria-labelledby="audit-title">
+  <div class="panel-heading">
+    <span class="eyebrow">NUEVA AUDITORÍA</span>
+    <h2 id="audit-title">Evalúa una página web</h2>
+    <p>Los agentes revisan entidades semánticas y adecuación visual según la temática elegida.</p>
+  </div>
+
+  <form (submit)="$event.preventDefault(); submit()" novalidate>
+    <label for="site-url">URL de la página</label>
+    <div class="url-field">
+      <span class="field-icon" aria-hidden="true">↗</span>
+      <input id="site-url" name="url" type="url" [value]="url" (input)="setUrl($event)"
+             placeholder="https://ejemplo.com" autocomplete="url" [disabled]="busy"
+             [attr.aria-invalid]="validation ? true : null" [attr.aria-describedby]="validation ? 'url-error' : null">
+    </div>
+    @if (validation) {
+      <p id="url-error" class="field-error" role="alert">{{ validation }}</p>
+    }
+
+    <label for="topic">Temática</label>
+    <select id="topic" name="tematica" [value]="tematica" (change)="setTematica($event)" [disabled]="busy">
+      <option value="salud">Salud</option>
+      <option value="educacion">Educación universitaria</option>
+    </select>
+
+    <button class="primary-button" type="submit" [disabled]="busy">
+      @if (busy) { <span class="spinner" aria-hidden="true"></span> Analizando página... }
+      @else { Iniciar auditoría <span aria-hidden="true">→</span> }
+    </button>
+  </form>
+
+  <div class="examples">
+    <span>Prueba rápida con páginas locales</span>
+    <div class="example-actions">
+      <button type="button" (click)="example('bien')" [disabled]="busy">Ejemplo adecuado</button>
+      <button type="button" (click)="example('mal')" [disabled]="busy">Ejemplo con ajustes</button>
+    </div>
+  </div>
+</section>

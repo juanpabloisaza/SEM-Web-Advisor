@@ -19,7 +19,8 @@ class TestEndpoint(unittest.TestCase):
             cliente=SimpleNamespace(admin=SimpleNamespace(command=Mock())),
             reglas=SimpleNamespace(count_documents=Mock(return_value=2)),
             obtener_regla=Mock(return_value={"tematica": "salud"}),
-            obtener=Mock(return_value=self.doc))
+            obtener=Mock(return_value=self.doc),
+            listar=Mock(return_value={"auditorias": [self.doc], "total": 1, "limit": 20}))
         self.sistema = SimpleNamespace(auditar=AsyncMock(return_value=self.doc),
             salud=lambda: {"coordinador@localhost": True, "semantico@localhost": True,
                            "diseno@localhost": True})
@@ -71,3 +72,17 @@ class TestEndpoint(unittest.TestCase):
         self.assertEqual(self.cliente.get("/auditorias/prueba").json, self.doc)
         self.repo.obtener.return_value = None
         self.assertEqual(self.cliente.get("/auditorias/no-existe").status_code, 404)
+
+    def test_lista_historial_sin_relanzar_auditoria(self):
+        respuesta = self.cliente.get("/auditorias?limit=20")
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.json["auditorias"], [self.doc])
+        self.repo.listar.assert_called_once_with(20)
+        self.sistema.auditar.assert_not_awaited()
+
+    def test_lista_historial_valida_limite_y_error_de_mongo(self):
+        for limit in ("0", "101", "ninguno"):
+            self.assertEqual(self.cliente.get(f"/auditorias?limit={limit}").status_code, 400)
+        self.repo.listar.assert_not_called()
+        self.repo.listar.side_effect = PyMongoError("Sin MongoDB")
+        self.assertEqual(self.cliente.get("/auditorias").status_code, 503)

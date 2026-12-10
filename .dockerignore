@@ -6,3 +6,6 @@ __pycache__
 .env
 *.log
 evidencias
+**/node_modules
+**/dist
+**/.angular
