@@ -174,3 +174,9 @@ Para detener sin borrar datos: `docker compose --profile pruebas down`. Los vol�
 | 3 | Gateway Express | Validación, POST /api/auditar y GET /api/auditorias |
 | 3 | Dashboard Angular | Formulario, indicador de carga, puntuación, faltantes y alertas |
 | 3 | Historial y defensa en vivo | MongoDB sin reescaneo y dos páginas locales en frontend/demo |
+
+
+## Documentación
+
+- [Manual de instalación](docs/manual-instalacion.md): requisitos, instalación de Docker, puesta en marcha, verificación, operación y solución de problemas.
+- [Manual de usuario](docs/manual-usuario.md): uso del dashboard, lectura del informe, historial y mensajes de error.
